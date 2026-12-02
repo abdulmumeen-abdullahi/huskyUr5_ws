@@ -33,8 +33,8 @@ base_sensor_sim:
 base_estimator:
   ros__parameters:
     use_sim_time: true
-    # initial_pose: [0.0, 0.0, 0.0] 
-    initial_pose: [-4.0, 1.0, 0.0]     # must equal the spawn pose
+    initial_pose: [-1.3271, 0.6422, -0.0145]
+    # initial_pose: [-4.0, 1.0, 0.0]     # must equal the spawn pose
     p0_std: [0.05, 0.05, 0.05]
     sigma_v: 0.05
     sigma_w: 0.05
