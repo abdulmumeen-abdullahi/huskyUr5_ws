@@ -30,6 +30,8 @@ setup(
             'base_sensor_sim = husky_ur5_estimation.base_sensor_sim:main',
             'base_estimator = husky_ur5_estimation.base_estimator_node:main',
             'base_logger = husky_ur5_estimation.base_logger:main',
+            'warehouse_driver = husky_ur5_estimation.warehouse_driver:main',
+            'pose_recorder = husky_ur5_estimation.pose_recorder:main',
         ],
     },
 )
