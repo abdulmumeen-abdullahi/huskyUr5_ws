@@ -50,7 +50,7 @@ platform_velocity_controller:
     linear.x.max_velocity:     0.8      # hard cap — was 1.0, reduced for safety
     linear.x.min_velocity:    -0.5      # reverse slower than forward (arm is front-heavy)
     linear.x.max_acceleration: 0.5      # gentle ramp-up — prevents arm oscillation
-    linear.x.max_deceleration: 0.8      # slightly sharper stop is acceptable
+    linear.x.max_deceleration: -0.8      # slightly sharper stop is acceptable: added - because diff_drive_controller aborted startup
     linear.x.max_jerk: .NAN
     linear.x.min_jerk: .NAN
 
@@ -58,6 +58,6 @@ platform_velocity_controller:
     angular.z.max_velocity:    0.6      # reduced from 1.0 — prevents centrifugal tip
     angular.z.min_velocity:   -0.6
     angular.z.max_acceleration: 0.5
-    angular.z.max_deceleration: 0.5     # symmetric for turns
+    angular.z.max_deceleration: -0.5     # symmetric for turns: added - because diff_drive_controller aborted startup
     angular.z.max_jerk: .NAN
     angular.z.min_jerk: .NAN
