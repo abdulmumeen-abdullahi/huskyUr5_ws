@@ -1,4 +1,4 @@
-# Uncertainty-Triggered, Latency-Aware Digital Twin Synchronization for a Husky A200–UR5 Mobile Manipulator
+# Uncertainty-Triggered, Latency-Aware Digital Twin Synchronisation for a Husky A200–UR5 Mobile Manipulator
 
 [![ROS 2](https://img.shields.io/badge/ROS_2-Jazzy-22314E?logo=ros&logoColor=white)](https://docs.ros.org/)
 [![Gazebo](https://img.shields.io/badge/Simulation-Gazebo-F58025?logo=gazebo&logoColor=white)](https://gazebosim.org/)
@@ -6,9 +6,10 @@
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![External UKF](https://img.shields.io/badge/Estimator-reconfigurable__UKF-6E40C9)](https://github.com/abdulmumeen-abdullahi/reconfigurable_UKF)
 
-A ROS 2 simulation and state-estimation workspace for a **Clearpath Husky A200** mobile base equipped with a **Universal Robots UR5** 6-DOF manipulator operating in an indoor warehouse environment. This repository houses the robot descriptions, Gazebo warehouse worlds, MoveIt 2 motion-planning configurations, an external Unscented Kalman Filter (`ukf_dt_sync`) for delayed manipulator joint estimation, an Extended Kalman Filter (`husky_ur5_estimation`) for delayed/corrupted mobile base localization, and empirical latency benchmark datasets supporting an uncertainty-triggered, latency-aware digital twin synchronization framework.
+A ROS 2 simulation and state-estimation workspace for a **Clearpath Husky A200** mobile base equipped with a **Universal Robots UR5** 6-DOF manipulator operating in an indoor warehouse environment. This repository houses the robot descriptions, Gazebo warehouse worlds, MoveIt 2 motion-planning configurations, an external Unscented Kalman Filter (`ukf_dt_sync`) for delayed manipulator joint estimation, an Extended Kalman Filter (`husky_ur5_estimation`) for delayed/corrupted mobile base localisation, and empirical latency benchmark datasets supporting an uncertainty-triggered, latency-aware digital twin synchronisation framework.
 
-![Husky A200–UR5 Mobile Manipulator in Gazebo Warehouse]()
+![Husky A200–UR5 Mobile Manipulator in Gazebo Warehouse](<img width="1920" height="1080" alt="Screenshot from 2026-12-02 13-59-44" src="https://github.com/user-attachments/assets/132915ca-64da-44fc-8bfe-6ff59f57effe" />
+)
 
 ---
 
@@ -28,7 +29,7 @@ A ROS 2 simulation and state-estimation workspace for a **Clearpath Husky A200**
 
 ## Research Objective & System Architecture
 
-This repository implements an **uncertainty-triggered, latency-aware digital twin synchronization framework** for a simulated mobile manipulator (**Clearpath Husky A200** mobile base + **Universal Robots UR5** 6-DOF arm) operating in an indoor Gazebo warehouse environment alongside a remote edge digital twin.
+This repository implements an **uncertainty-triggered, latency-aware digital twin synchronisation framework** for a simulated mobile manipulator (**Clearpath Husky A200** mobile base + **Universal Robots UR5** 6-DOF arm) operating in an indoor Gazebo warehouse environment alongside a remote edge digital twin.
 
 ### System Layers & Implementation Status
 
@@ -52,7 +53,7 @@ src/
 ├── husky_ur5_description/         # Combined Husky A200 + UR5 URDF/Xacro, meshes & RViz configs
 │   ├── launch/                    # Robot state publisher & visualization launch files
 │   ├── meshes/                    # Visual (.dae) & collision (.stl) meshes for Husky & UR5
-│   ├── rviz/                      # Robot model visualization presets
+│   ├── rviz/                      # Robot model visualisation presets
 │   └── urdf/                      # Modular Xacro definitions & ros2_control hardware tags
 ├── husky_ur5_estimation/          # Mobile base EKF, sensor fault simulator & telemetry logger
 │   ├── config/                    # base_estimation.yaml (latency profiles, noise & EKF tuning)
@@ -75,7 +76,7 @@ src/
 │   ├── rviz/                      # ukf_ghosts.rviz (true vs. delayed vs. predicted state overlay)
 │   └── ukf_dt_sync/               # ukf.py, ukf_predictor.py, injector.py, trajectory_executor.py, data_logger.py
 └── experiment_results/            # Empirical manipulator UKF benchmark logs & analysis notebook
-    ├── UKF_nis_results.csv        # Normalized Innovation Squared (NIS) consistency results
+    ├── UKF_nis_results.csv        # Normalised Innovation Squared (NIS) consistency results
     ├── UKF_pred_results.csv       # Joint-state prediction error metrics across delay horizons
     ├── results_analysis.ipynb     # Jupyter notebook for statistical evaluation & plotting
     └── UKF_timeseries_plot/       # Raw time-series CSVs from 10ms to 5000ms
@@ -90,7 +91,7 @@ src/
 | **`husky_ur5_gazebo`** | `ament_cmake` | Provides the indoor warehouse simulation (`clearpath_warehouse.sdf`), tabletop testbed (`table_riser.world`), 13 custom warehouse SDF models, and simulation launch scripts. |
 | **`husky_ur5_moveit_config`** | `ament_cmake` | Configures MoveIt 2 motion planning, inverse kinematics, `ros2_controllers.yaml`, and Pilz industrial trajectory limits for the integrated Husky–UR5 system. |
 | **`ur5_moveit_config`** | `ament_cmake` | Standalone MoveIt 2 package for the 6-DOF UR5 manipulator used to execute repeatable arm trajectories during isolated joint-delay experiments. |
-| **`ukf_dt_sync`** | `ament_python` | Cloned via `deps.repos` from [`reconfigurable_UKF`](https://github.com/abdulmumeen-abdullahi/reconfigurable_UKF). Implements artificial latency injection (`injector.py`), $N$-DOF UKF forward prediction (`ukf_predictor.py`), RViz ghost visualization, and automated CSV telemetry logging (`data_logger.py`). |
+| **`ukf_dt_sync`** | `ament_python` | Cloned via `deps.repos` from [`reconfigurable_UKF`](https://github.com/abdulmumeen-abdullahi/reconfigurable_UKF). Implements artificial latency injection (`injector.py`), $N$-DOF UKF forward prediction (`ukf_predictor.py`), RViz ghost visualisation, and automated CSV telemetry logging (`data_logger.py`). |
 | **`experiment_results`** | Data / Analysis | Contains time-series trajectories, NIS consistency logs, prediction error summaries, and `results_analysis.ipynb` across 17 tested feedback delays. |
 
 ---
@@ -157,7 +158,10 @@ Once spawned, command the mobile base in a separate terminal using either an aut
 - Option A: Auto-drive the Husky along a continuous circular trajectory in a new terminal
 
 ```bash
+# Source the environment in the new terminal
 source install/setup.bash
+
+# Auto-drive the mobile manipulator
 ros2 topic pub -r 10 /platform/cmd_vel geometry_msgs/msg/TwistStamped \
   "{twist: {linear: {x: 0.3}, angular: {z: 0.2}}}"
 ```
@@ -166,7 +170,10 @@ OR
 - Option B: Manual keyboard teleoperation (requires ros-jazzy-teleop-twist-keyboard)
 
 ```bash
+# Source the environment in the new terminal
 source install/setup.bash
+
+# Drive (Teleoperate) the robot
 ros2 run teleop_twist_keyboard teleop_twist_keyboard \
   --ros-args -r /cmd_vel:=/platform/cmd_vel -p stamped:=true
 ```
@@ -214,14 +221,14 @@ colcon test --packages-select husky_ur5_estimation --event-handlers console_dire
 
 ## Latency & State-Estimation Benchmarks
 
-The `experiment_results/` directory archives the evaluation of the standalone manipulator UKF synchronization pipeline under controlled feedback latency:
+The `experiment_results/` directory archives the evaluation of the standalone manipulator UKF synchronisation pipeline under controlled feedback latency:
 
 ### Manipulator Joint-Space UKF (`experiment_results/`)
 
 - **Tested Delay Horizons (`UKF_timeseries_plot/`):** 17 discrete feedback delay intervals spanning low-latency to severe communication degradation:
   `10 ms`, `50 ms`, `100 ms`, `300 ms`, `500 ms`, `700 ms`, `900 ms`, `1100 ms`, `1200 ms`, `1300 ms`, `1500 ms`, `2000 ms`, `2500 ms`, `3000 ms`, `3500 ms`, `4500 ms`, and `5000 ms`.
-- **Filter Consistency (`UKF_nis_results.csv`):** Tracks Normalized Innovation Squared (NIS) statistics to quantify filter credibility and detect model-measurement divergence as latency increases.
-- **Prediction Accuracy (`UKF_pred_results.csv`):** Summarizes joint-space state estimation errors comparing delayed raw observations against UKF forward-predicted states.
+- **Filter Consistency (`UKF_nis_results.csv`):** Tracks Normalised Innovation Squared (NIS) statistics to quantify filter credibility and detect model-measurement divergence as latency increases.
+- **Prediction Accuracy (`UKF_pred_results.csv`):** Summarises joint-space state estimation errors comparing delayed raw observations against UKF forward-predicted states.
 - **Reproducing Figures & Metrics:**
 
   ```bash
@@ -233,4 +240,4 @@ The `experiment_results/` directory archives the evaluation of the standalone ma
 
 ## Related Repositories
 
-- **[`abdulmumeen-abdullahi/reconfigurable_UKF`](https://github.com/abdulmumeen-abdullahi/reconfigurable_UKF):** Core ROS 2 package (`ukf_dt_sync`) providing the generalized $N$-DOF Unscented Kalman Filter, delay injection node, and RViz digital twin ghost visualization.
+- **[`abdulmumeen-abdullahi/reconfigurable_UKF`](https://github.com/abdulmumeen-abdullahi/reconfigurable_UKF):** Core ROS 2 package (`ukf_dt_sync`) providing the generalised $N$-DOF Unscented Kalman Filter, delay injection node, and RViz digital twin ghost visualisation.
