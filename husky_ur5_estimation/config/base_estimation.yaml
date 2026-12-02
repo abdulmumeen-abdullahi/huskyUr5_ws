@@ -1,0 +1,50 @@
+base_sensor_sim:
+  ros__parameters:
+    use_sim_time: true
+    odom_in: /platform/odom
+    truth_frame_id: husky_ur5
+    seed: 1
+
+    # ---- latency profile: none | constant | jitter | burst ----
+    profile: none
+    delay_mean: 0.3          # seconds
+    delay_std: 0.075         # seconds, jitter only
+    burst_period: 20.0       # seconds, burst only
+    burst_duration: 3.0      # seconds, burst only
+
+    # ---- position fixes ----
+    fix_rate: 5.0
+    fix_sigma: 0.10
+    drop_prob: 0.0
+
+    # ---- odometry corruption ----
+    odom_sigma_v: 0.02
+    odom_sigma_w: 0.02
+    odom_scale_v: 0.03
+    odom_scale_w: 0.03
+    odom_bias_w: 0.005
+    
+    # ---- degraded zone and outliers (zeros / 0.0 = off) ----
+    degraded_zone: [0.0, 0.0, 0.0, 0.0]
+    zone_sigma_gain: 4.0
+    outlier_prob: 0.0
+    outlier_scale: 1.0
+
+base_estimator:
+  ros__parameters:
+    use_sim_time: true
+    # initial_pose: [0.0, 0.0, 0.0] 
+    initial_pose: [-4.0, 1.0, 0.0]     # must equal the spawn pose
+    p0_std: [0.05, 0.05, 0.05]
+    sigma_v: 0.05
+    sigma_w: 0.05
+    buffer_s: 10.0                     # must exceed the largest delay (burst: duration + delay)
+
+base_logger:
+  ros__parameters:
+    use_sim_time: true
+    uncomp_topic: /base/odom_noisy
+    out_dir: /home/microsmart/Projects/huskyUr5_ws/src/experiment_results/base_results
+    run_name: ''                       # empty = auto name from the settings above
+    duration_s: 120.0                  # simulated seconds, then everything shuts down
+    skip_s: 10.0                       # ignored at the start when computing RMSE/NIS stats
