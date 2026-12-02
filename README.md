@@ -8,7 +8,7 @@
 
 A ROS 2 simulation and state-estimation workspace for a **Clearpath Husky A200** mobile base equipped with a **Universal Robots UR5** 6-DOF manipulator operating in an indoor warehouse environment. This repository houses the robot descriptions, Gazebo warehouse worlds, MoveIt 2 motion-planning configurations, an external Unscented Kalman Filter (`ukf_dt_sync`) for delayed manipulator joint estimation, an Extended Kalman Filter (`husky_ur5_estimation`) for delayed/corrupted mobile base localisation, and empirical latency benchmark datasets supporting an uncertainty-triggered, latency-aware digital twin synchronisation framework.
 
-![Husky A200–UR5 Mobile Manipulator in Gazebo Warehouse](<img width="1920" height="1080" alt="Screenshot from 2026-12-02 13-59-44" src="https://github.com/user-attachments/assets/132915ca-64da-44fc-8bfe-6ff59f57effe" />
+![Husky A200–UR5 Mobile Manipulator in Gazebo Warehouse](<img width="1920" height="1080" alt="Mobile Manipulator (Husky+UR5)" src="https://github.com/user-attachments/assets/96a07cd5-7236-48af-ae64-0fd3b18728ca" />
 )
 
 ---
