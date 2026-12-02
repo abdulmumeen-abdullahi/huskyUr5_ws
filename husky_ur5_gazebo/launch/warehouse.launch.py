@@ -16,8 +16,8 @@ def generate_launch_description():
     my_gazebo_pkg = get_package_share_directory('husky_ur5_gazebo')
 
     # File paths (Fixed: changed warehouse.world to warehouse.sdf)
-    xacro_file = os.path.join(desc_pkg, 'urdf', 'huskyur5.urdf.xacro')
-    # xacro_file = os.path.join(desc_pkg, 'urdf', 'husky', 'husky_a200.urdf.xacro')
+    # xacro_file = os.path.join(desc_pkg, 'urdf', 'huskyur5.urdf.xacro')
+    xacro_file = os.path.join(desc_pkg, 'urdf', 'husky', 'husky_a200.urdf.xacro')
     world_file = os.path.join(my_gazebo_pkg, 'worlds', 'clearpath_warehouse.sdf')
 
     # Add the workspace install share directory to GZ_SIM_RESOURCE_PATH so gazebo can find meshes
@@ -46,6 +46,19 @@ def generate_launch_description():
         }]
     )
 
+    # gazebo_spawn_entity = Node(
+    #     package='ros_gz_sim',
+    #     executable='create',
+    #     output='screen',
+    #     arguments=[
+    #         '-topic', 'robot_description',
+    #         '-name', 'husky_ur5',
+    #         '-x', '-4.0',
+    #         '-y', '1.0',
+    #         '-z', '0.15',
+    #     ]
+    # )
+
     gazebo_spawn_entity = Node(
         package='ros_gz_sim',
         executable='create',
@@ -53,11 +66,13 @@ def generate_launch_description():
         arguments=[
             '-topic', 'robot_description',
             '-name', 'husky_ur5',
-            '-x', '-4.0',
-            '-y', '1.0',
+            '-x', '-1.3271',
+            '-y', '0.6422',
             '-z', '0.15',
+            '-Y', '-0.0145',
         ]
     )
+
 
     # Bridge for /clock from Gazebo to ROS 2
     clock_bridge = Node(
