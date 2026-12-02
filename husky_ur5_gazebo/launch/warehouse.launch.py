@@ -1,11 +1,13 @@
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription
+from launch.actions import AppendEnvironmentVariable, DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node
-from launch.substitutions import Command
-from launch.actions import AppendEnvironmentVariable
+
+
 
 def generate_launch_description():
     # Define package paths
@@ -14,9 +16,9 @@ def generate_launch_description():
     my_gazebo_pkg = get_package_share_directory('husky_ur5_gazebo')
 
     # File paths (Fixed: changed warehouse.world to warehouse.sdf)
-    # xacro_file = os.path.join(desc_pkg, 'urdf', 'huskyur5.urdf.xacro')
-    xacro_file = os.path.join(desc_pkg, 'urdf', 'husky', 'husky_a200.urdf.xacro')
-    world_file = os.path.join(my_gazebo_pkg, 'worlds', 'github_warehouse.world')
+    xacro_file = os.path.join(desc_pkg, 'urdf', 'huskyur5.urdf.xacro')
+    # xacro_file = os.path.join(desc_pkg, 'urdf', 'husky', 'husky_a200.urdf.xacro')
+    world_file = os.path.join(my_gazebo_pkg, 'worlds', 'clearpath_warehouse.sdf')
 
     # Add the workspace install share directory to GZ_SIM_RESOURCE_PATH so gazebo can find meshes
     set_env_var = AppendEnvironmentVariable(
@@ -30,6 +32,7 @@ def generate_launch_description():
             os.path.join(gazebo_pkg, 'launch', 'gz_sim.launch.py')
         ),
         launch_arguments={'gz_args': f'-r -v 4 {world_file}'}.items()
+        # launch_arguments={'gz_args': '-r -v 2 empty.sdf'}.items()
     )
 
     # Robot State Publisher
@@ -43,7 +46,6 @@ def generate_launch_description():
         }]
     )
 
-    # Spawn the robot in Gazebo
     gazebo_spawn_entity = Node(
         package='ros_gz_sim',
         executable='create',
@@ -51,9 +53,9 @@ def generate_launch_description():
         arguments=[
             '-topic', 'robot_description',
             '-name', 'husky_ur5',
-            '-x', '-0.2',
-            '-y', '-0.5',
-            '-z', '1.021',
+            '-x', '-4.0',
+            '-y', '1.0',
+            '-z', '0.15',
         ]
     )
 
@@ -69,14 +71,14 @@ def generate_launch_description():
     joint_state_broadcaster = Node(
         package="controller_manager",
         executable="spawner",
-        arguments=["joint_state_broadcaster", "--controller-manager", "/controller_manager"],
+        arguments=["joint_state_broadcaster", "--controller-manager", "/controller_manager", "--switch-timeout", "20.0"],
     )
 
     # Spawn the Platform Velocity Controller (Matches your YAML file)
     platform_velocity_controller = Node(
         package="controller_manager",
         executable="spawner",
-        arguments=["platform_velocity_controller", "--controller-manager", "/controller_manager"],
+        arguments=["platform_velocity_controller", "--controller-manager", "/controller_manager", "--switch-timeout", "20.0",],
     )
 
     return LaunchDescription([
