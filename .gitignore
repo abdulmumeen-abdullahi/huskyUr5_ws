@@ -1,8 +1,9 @@
 # External dependencies managed via vcstool (deps.repos)
 ukf_dt_sync/
 husky_ur5_config/
-husky_ur5_estimation/
 husky_ur5_uncertainty/
+experiment_results/base_results/
+husky_ur5_gazebo/models/pick_station/
 
 # artifacts
 __pycache__/
