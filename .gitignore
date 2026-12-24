@@ -1,10 +1,16 @@
 # External dependencies managed via vcstool (deps.repos)
 ukf_dt_sync/
-husky_ur5_config/
-husky_ur5_uncertainty/
 experiment_results/base_results/
+experiment_results/base_ur5_results_tuning/
+experiment_results/mm_results/*_2026*/
+experiment_results/supervisor_eval/*_2026*/
+experiment_results/results_analysis/
+experiment_results/none_s1_20261204_*
 husky_ur5_gazebo/models/pick_station/
+husky_ur5_estimation/run_base_sweep.py
 
 # artifacts
 __pycache__/
 .ipynb_checkpoints/
+*.pyc
+*.pyo
