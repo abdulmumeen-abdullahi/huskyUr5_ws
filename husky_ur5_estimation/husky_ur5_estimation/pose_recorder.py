@@ -1,14 +1,57 @@
-"""Record teleoperated Husky poses and stationary dwell durations to YAML."""
+"""Record teleoperated Husky poses and stationary dwell durations to YAML.
+
+Node `pose_recorder` (`PoseRecorder`) subscribes to ground-truth TF poses during
+teleoperation and builds a replayable route containing `initial_pose` and an
+ordered list of transit and stationary dwell `waypoints` (default target:
+`waypoints.yaml`, resolved via `ament_index_python` + `os.path.realpath`).
+
+Behavior:
+    - Captures the first valid pose (`t > 0.0`) as `initial_pose` and initializes
+      the stationary anchor (`anchor_pose`, `anchor_time`).
+    - Evaluates motion when Euclidean shift exceeds `move_tol` or wrapped yaw
+      change exceeds `yaw_tol`; otherwise keeps accumulating dwell time.
+    - Once motion resumes:
+        - If `dwell >= min_hold_s`, logs a stationary stop (`hold_s > 0.0`) at
+          `anchor_pose`. If the preceding entry is a transit point within
+          `0.25 m`, upgrades it in place instead of appending a duplicate.
+        - Otherwise, appends a transit breadcrumb (`hold_s=0.0`) for the first
+          recorded point or whenever `spacing` or `yaw_spacing` is exceeded from
+          the last waypoint.
+        - Resets the stationary anchor to the current pose and time.
+    - On exit (`Ctrl+C`), `save()` flushes the final pose (station stop if the
+      final dwell reaches `min_hold_s`, else transit), skips writing if empty,
+      and saves YAML (`x`, `y`, `yaw` rounded to 4 decimals; `hold_s` to 2).
+
+ROS Interfaces:
+    Sub:    /truth/pose_info (tf2_msgs/msg/TFMessage, depth 20)
+
+Parameters:
+    use_sim_time (bool, forced True): uses Gazebo simulation clock.
+    file (str, default <husky_ur5_estimation share>/config/waypoints.yaml):
+        output YAML path (expanded via `os.path.expanduser`; symlink-resolved).
+    model_name (str, default 'husky_ur5'): `child_frame_id` tracked in TF.
+    spacing (float, default 0.75): min distance (m) between transit waypoints.
+    yaw_spacing (float, default 0.5): min heading delta (rad) for transit points.
+    move_tol (float, default 0.03): linear deadband (m) for dwell detection.
+    yaw_tol (float, default 0.03): angular deadband (rad) for dwell detection.
+    min_hold_s (float, default 1.0): min stop duration (s) logged as a dwell.
+"""
+
 import math
 import os
 
 import rclpy
 from rclpy.node import Node
 from tf2_msgs.msg import TFMessage
+from ament_index_python.packages import get_package_share_directory
 import yaml
 
-DEFAULT_FILE = os.path.expanduser(
-    '~/Projects/huskyUr5_ws/src/husky_ur5_estimation/config/waypoints.yaml'
+DEFAULT_FILE = os.path.realpath(
+    os.path.join(
+        get_package_share_directory('husky_ur5_estimation'),
+        'config',
+        'waypoints.yaml',
+    )
 )
 
 
