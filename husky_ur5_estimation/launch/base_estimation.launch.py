@@ -76,13 +76,6 @@ def setup(ctx):
         'buffer_s': est.get('buffer_s'), 'initial_pose': init_pose,
         }
 
-
-#     meta = {'profile': prof, 'delay_mean': dm,
-#             'delay_std': sim.get('delay_std', 0.1),
-#             'burst_period': sim.get('burst_period', 20.0),
-#             'burst_duration': sim.get('burst_duration', 3.0),
-#             'seed': seed, 'sigma_v': est.get('sigma_v'),
-#             'sigma_w': est.get('sigma_w'), 'fix_sigma': sim.get('fix_sigma', 0.1)}
     return [
         Node(package='ros_gz_bridge', executable='parameter_bridge',
              arguments=['/model/husky_ur5/pose@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V'],
