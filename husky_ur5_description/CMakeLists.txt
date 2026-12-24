@@ -23,5 +23,5 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 endif()
 
-install(DIRECTORY meshes urdf launch rviz DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY meshes urdf DESTINATION share/${PROJECT_NAME})
 ament_package()
