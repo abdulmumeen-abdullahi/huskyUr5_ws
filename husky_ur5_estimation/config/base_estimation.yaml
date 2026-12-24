@@ -33,18 +33,20 @@ base_sensor_sim:
 base_estimator:
   ros__parameters:
     use_sim_time: true
-    initial_pose: [-1.3271, 0.6422, -0.0145]
-    # initial_pose: [-4.0, 1.0, 0.0]     # must equal the spawn pose
+    initial_pose: [-1.3271, 0.6422, -0.0145] # Folded
+    # initial_pose: [-4.0, 1.0, 0.0]     # must equal the spawn pose 
     p0_std: [0.05, 0.05, 0.05]
-    sigma_v: 0.05
-    sigma_w: 0.05
+    # sigma_v: 0.05
+    # sigma_w: 0.05
+    sigma_v: 0.15
+    sigma_w: 0.10
     buffer_s: 10.0                     # must exceed the largest delay (burst: duration + delay)
 
 base_logger:
   ros__parameters:
     use_sim_time: true
     uncomp_topic: /base/odom_noisy
-    out_dir: /home/microsmart/Projects/huskyUr5_ws/src/experiment_results/base_results
+    out_dir: ~/Projects/huskyUr5_ws/src/experiment_results/mm_results
     run_name: ''                       # empty = auto name from the settings above
-    duration_s: 120.0                  # simulated seconds, then everything shuts down
+    duration_s: 145.0                  # simulated seconds, then everything shuts down
     skip_s: 10.0                       # ignored at the start when computing RMSE/NIS stats
