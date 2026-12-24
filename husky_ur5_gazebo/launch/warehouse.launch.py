@@ -15,9 +15,9 @@ def generate_launch_description():
     gazebo_pkg = get_package_share_directory('ros_gz_sim')
     my_gazebo_pkg = get_package_share_directory('husky_ur5_gazebo')
 
-    # File paths (Fixed: changed warehouse.world to warehouse.sdf)
-    # xacro_file = os.path.join(desc_pkg, 'urdf', 'huskyur5.urdf.xacro')
-    xacro_file = os.path.join(desc_pkg, 'urdf', 'husky', 'husky_a200.urdf.xacro')
+    # File paths
+    xacro_file = os.path.join(desc_pkg, 'urdf', 'huskyur5.urdf.xacro')
+    # xacro_file = os.path.join(desc_pkg, 'urdf', 'husky', 'husky_a200.urdf.xacro')
     world_file = os.path.join(my_gazebo_pkg, 'worlds', 'clearpath_warehouse.sdf')
 
     # Add the workspace install share directory to GZ_SIM_RESOURCE_PATH so gazebo can find meshes
@@ -32,7 +32,6 @@ def generate_launch_description():
             os.path.join(gazebo_pkg, 'launch', 'gz_sim.launch.py')
         ),
         launch_arguments={'gz_args': f'-r -v 4 {world_file}'}.items()
-        # launch_arguments={'gz_args': '-r -v 2 empty.sdf'}.items()
     )
 
     # Robot State Publisher
@@ -45,19 +44,6 @@ def generate_launch_description():
             'use_sim_time': True
         }]
     )
-
-    # gazebo_spawn_entity = Node(
-    #     package='ros_gz_sim',
-    #     executable='create',
-    #     output='screen',
-    #     arguments=[
-    #         '-topic', 'robot_description',
-    #         '-name', 'husky_ur5',
-    #         '-x', '-4.0',
-    #         '-y', '1.0',
-    #         '-z', '0.15',
-    #     ]
-    # )
 
     gazebo_spawn_entity = Node(
         package='ros_gz_sim',
@@ -82,6 +68,15 @@ def generate_launch_description():
         output='screen'
     )
 
+
+    pose_bridge = Node(
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        arguments=['/model/husky_ur5/pose@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V'],
+        remappings=[('/model/husky_ur5/pose', '/truth/pose_info')],
+        output='screen'
+    )
+
     # Spawn the Joint State Broadcaster
     joint_state_broadcaster = Node(
         package="controller_manager",
@@ -89,7 +84,7 @@ def generate_launch_description():
         arguments=["joint_state_broadcaster", "--controller-manager", "/controller_manager", "--switch-timeout", "20.0"],
     )
 
-    # Spawn the Platform Velocity Controller (Matches your YAML file)
+    # Spawn the Platform Velocity Controller
     platform_velocity_controller = Node(
         package="controller_manager",
         executable="spawner",
@@ -102,6 +97,7 @@ def generate_launch_description():
         robot_state_publisher,
         gazebo_spawn_entity,
         clock_bridge,
+        pose_bridge,
         joint_state_broadcaster,
         platform_velocity_controller
     ])
