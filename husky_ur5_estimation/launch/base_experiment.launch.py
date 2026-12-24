@@ -22,11 +22,47 @@ from launch_ros.actions import Node
 import yaml
 
 
+from launch_ros.parameter_descriptions import ParameterValue
+import xacro
+
+ARM_JOINTS = ['shoulder_pan_joint', 'shoulder_lift_joint', 'elbow_joint',
+              'wrist_1_joint', 'wrist_2_joint', 'wrist_3_joint']
+
+STOWED = [0.000, -1.596, 1.545, 0.034, -1.460, 0.000]
+
+
+def build_description(xacro_file, stowed):
+    """Process the xacro, then overwrite the UR5 initial joint values."""
+    doc = xacro.process_file(xacro_file)
+    pose = dict(zip(ARM_JOINTS, stowed))
+    changed = 0
+    for joint in doc.getElementsByTagName('joint'):
+        name = joint.getAttribute('name')
+        if name not in pose:
+            continue
+        for si in joint.getElementsByTagName('state_interface'):
+            if si.getAttribute('name') != 'position':
+                continue
+            for p in si.getElementsByTagName('param'):
+                if p.getAttribute('name') == 'initial_value':
+                    for child in list(p.childNodes):
+                        p.removeChild(child)
+                    p.appendChild(doc.createTextNode(str(pose[name])))
+                    changed += 1
+    if changed != len(ARM_JOINTS):
+        raise RuntimeError('Expected 6 UR5 initial_value entries, changed %d' % changed)
+    return doc.toxml()
+
 def setup(ctx):
     est_pkg = get_package_share_directory('husky_ur5_estimation')
     desc_pkg = get_package_share_directory('husky_ur5_description')
     gazebo_pkg = get_package_share_directory('ros_gz_sim')
     my_gazebo_pkg = get_package_share_directory('husky_ur5_gazebo')
+
+    # 
+    ukf_pkg = get_package_share_directory('ukf_dt_sync')
+    ukf_cfg = os.path.join(ukf_pkg, 'config', 'default_config.yaml')
+
 
     cfg = LaunchConfiguration('config').perform(ctx) or os.path.join(
         est_pkg, 'config', 'base_estimation.yaml'
@@ -54,6 +90,11 @@ def setup(ctx):
             f'_d{round(dm * 1000)}ms_s{seed}'
         )
 
+    d_ms = 0 if prof == 'none' else round(float(dm) * 1000)
+    burst_tag = f'_b{round(float(sim.get("burst_duration", 0.0)))}s' if prof == 'burst' else ''
+    scenario_tag = f'{prof}_{d_ms}ms{burst_tag}'
+
+
     drop = sim.get('drop_prob', 0.0)
     out_p = sim.get('outlier_prob', 0.0)
     out_s = sim.get('outlier_scale', 1.0)
@@ -69,9 +110,20 @@ def setup(ctx):
     if any(v != 0.0 for v in zone):
         tags.append(f'zone{z_gain}')
     tags.append(datetime.now().strftime('%Y%m%d_%H%M%S'))
-    auto = f"{auto}_{'_'.join(tags)}"
+    policy = LaunchConfiguration('policy').perform(ctx)
+    periodic_sync_s = float(LaunchConfiguration('periodic_sync_s').perform(ctx))
+    sod_delta_m = float(LaunchConfiguration('sod_delta_m').perform(ctx))
+    auto = f"{policy}_{auto}_{'_'.join(tags)}"
+
+    run_id = log.get('run_name') or auto
+    out_dir = os.path.expanduser(
+        log.get('out_dir', '~/Projects/huskyUr5_ws/src/experiment_results/mm_results')
+    )
+    ee_out_file = os.path.join(out_dir, run_id, 'ee.csv')
+
 
     meta = {
+        'policy': policy,
         'profile': prof,
         'delay_mean': dm,
         'delay_std': sim.get('delay_std', 0.1),
@@ -96,8 +148,10 @@ def setup(ctx):
         'initial_pose': init_pose,
     }
 
-    # --- 1. Gazebo & Robot Spawn ---
-    xacro_file = os.path.join(desc_pkg, 'urdf', 'husky', 'husky_a200.urdf.xacro')
+    # --- Gazebo & Robot Spawn ---
+    xacro_file = os.path.join(desc_pkg, 'urdf', 'huskyur5.urdf.xacro')
+    description = build_description(xacro_file, STOWED)
+    
     world_file = os.path.join(my_gazebo_pkg, 'worlds', 'clearpath_warehouse.sdf')
 
     set_env_var = AppendEnvironmentVariable(
@@ -116,7 +170,7 @@ def setup(ctx):
         executable='robot_state_publisher',
         output='screen',
         parameters=[{
-            'robot_description': Command(['xacro ', xacro_file]),
+            'robot_description': ParameterValue(description, value_type=str),
             'use_sim_time': True,
         }],
     )
@@ -163,7 +217,18 @@ def setup(ctx):
         ],
     )
 
-    # --- 2. Estimation & Logging Nodes (started once controller is active) ---
+    arm_controller = Node(
+        package='controller_manager',
+        executable='spawner',
+        output='screen',
+        arguments=[
+            'ur_arm_controller',
+            '--controller-manager', '/controller_manager',
+            '--switch-timeout', '20.0',
+        ],
+    )
+
+    # --- Estimation & Logging Nodes (started once controller is active) ---
     pose_bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
@@ -185,6 +250,40 @@ def setup(ctx):
         executable='base_estimator',
         name='base_estimator',
         parameters=[cfg],
+        remappings=[('/base/fix_delayed', '/base/fix_gated')],
+        output='screen',
+    )
+
+    # Define delay for UKF nodes based on the profile
+    ukf_delay_ms = 0 if prof == 'none' else int(round(dm * 1000))
+
+    ukf_injector = Node(
+        package='ukf_dt_sync',
+        executable='injector',
+        name='injector',
+        parameters=[ukf_cfg, {'use_sim_time': True, 'delay_ms': ukf_delay_ms}],
+        remappings=[('/joint_states', '/platform/joint_states'), ('/delayed_joint_states', '/arm/joint_states_gated')],
+        output='screen',
+    )
+
+    ukf_predictor = Node(
+        package='ukf_dt_sync',
+        executable='ukf_predictor',
+        name='ukf_predictor',
+        parameters=[ukf_cfg, {'use_sim_time': True, 'delay_ms': ukf_delay_ms}],
+        remappings=[('/joint_states', '/platform/joint_states'), ('/delayed_joint_states', '/arm/joint_states_gated')],
+        output='screen',
+    )
+
+    ukf_logger = Node(
+        package='ukf_dt_sync',
+        executable='data_logger',
+        name='data_logger',
+        parameters=[ukf_cfg, {'use_sim_time': True, 'delay_ms': ukf_delay_ms,
+                              'profile': prof, 'scenario': scenario_tag, 'seed': int(seed),
+                              },
+                              ],
+        remappings=[('/joint_states', '/platform/joint_states'), ('/delayed_joint_states', '/arm/joint_states_gated')],
         output='screen',
     )
 
@@ -193,39 +292,105 @@ def setup(ctx):
         executable='base_logger',
         name='base_logger',
         output='screen',
-        on_exit=Shutdown(),  # Terminates Gazebo, bridges, estimators & cmd_vel on completion
+        on_exit=Shutdown(),
         parameters=[
             cfg,
             {
-                'run_name': log.get('run_name') or auto,
+                'run_name': run_id,
                 'meta': json.dumps(meta),
                 'initial_pose': init_pose,
             },
         ],
     )
 
-    # --- 3. Auto-Drive Command ---
+
+    # --- Auto-Drive Command ---
     warehouse_driver = Node(
         package='husky_ur5_estimation',
         executable='warehouse_driver',
         name='warehouse_driver',
         parameters=[{'use_sim_time': True}],
+        remappings=[('/platform/cmd_vel', '/platform/cmd_vel_raw')],
         output='screen',
-        )
-
-    start_estimation_after_controllers = RegisterEventHandler(
-        OnProcessExit(
-            target_action=platform_velocity_controller,
-            on_exit=[
-                pose_bridge,
-                sensor_sim,
-                estimator,
-                logger,
-                TimerAction(period=1.0, actions=[warehouse_driver]),
-            ],
-        )
     )
 
+    arm_executor = Node(
+        package='husky_ur5_estimation',
+        executable='arm_station_executor',
+        name='arm_station_executor',
+        parameters=[{'use_sim_time': True}],
+        output='screen',
+    )
+
+
+    ee_uncertainty_node = Node(
+        package='husky_ur5_uncertainty',
+        executable='ee_uncertainty_node',
+        name='ee_uncertainty_node',
+        parameters=[{
+            'use_sim_time': True,
+            'base_z': 0.0,
+            'out_file': ee_out_file,
+        }],
+        output='screen',
+    )
+
+
+    # Update so both estimators and loggers run simultaneously:
+    sync_gate_node = Node(
+        package='husky_ur5_uncertainty',
+        executable='sync_gate_node',
+        name='sync_gate_node',
+        parameters=[{
+            'use_sim_time': True,
+            'profile': prof,
+            'delay_mean': float(dm),
+            'delay_std': float(sim.get('delay_std', 0.1)),
+            'burst_period': float(sim.get('burst_period', 20.0)),
+            'burst_duration': float(sim.get('burst_duration', 3.0)),
+            'seed': int(seed),
+            'fix_sigma': float(sim.get('fix_sigma', 0.10)),
+            'degraded_zone': [float(v) for v in zone],
+            'zone_sigma_gain': float(z_gain),
+        }],
+        output='screen',
+    )
+
+    supervisor_node = Node(
+        package='husky_ur5_uncertainty',
+        executable='supervisor_node',
+        name='supervisor_node',
+        parameters=[{
+            'use_sim_time': True,
+            'policy': policy,
+            'periodic_sync_s': periodic_sync_s,
+            'sod_delta_m': sod_delta_m,
+            'out_dir': os.path.join(out_dir, run_id),
+        }],
+        output='screen',
+    )
+
+    teach = LaunchConfiguration('teach').perform(ctx) == 'true'
+    after_arm = [pose_bridge] if teach else [
+        pose_bridge,
+        sensor_sim,
+        sync_gate_node,
+        estimator,
+        logger,
+        ukf_predictor,
+        ukf_logger,
+        ee_uncertainty_node,
+        supervisor_node,
+        TimerAction(period=1.0, actions=[warehouse_driver, arm_executor]),
+    ]
+
+
+    start_arm_after_platform = RegisterEventHandler(
+        OnProcessExit(target_action=platform_velocity_controller, on_exit=[arm_controller]))
+    start_rest_after_arm = RegisterEventHandler(
+        OnProcessExit(target_action=arm_controller, on_exit=after_arm))
+
+    
     cleanup_gazebo = RegisterEventHandler(
         OnShutdown(
             on_shutdown=[
@@ -243,13 +408,21 @@ def setup(ctx):
         clock_bridge,
         joint_state_broadcaster,
         platform_velocity_controller,
-        start_estimation_after_controllers,
+        start_arm_after_platform,
+        start_rest_after_arm,
         cleanup_gazebo,
     ]
+
 
 
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('config', default_value=''),
+        DeclareLaunchArgument('teach', default_value='false'),
+        DeclareLaunchArgument('policy', default_value='uncertainty_aware'),
+        DeclareLaunchArgument('periodic_sync_s', default_value='2.5'),
+        DeclareLaunchArgument('sod_delta_m', default_value='0.35'),
         OpaqueFunction(function=setup),
     ])
+
+    
