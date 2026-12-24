@@ -57,5 +57,5 @@ def generate_launch_description():
         ],
     )
 
-    # Give Gazebo time to spawn the robot and activate controllers; tune if needed
+    # Give Gazebo time to spawn the robot and activate controllers
     return LaunchDescription([gazebo, TimerAction(period=10.0, actions=[move_group, rviz])])
