@@ -1,0 +1,34 @@
+{
+  "policy": "uncertainty_aware",
+  "profile": "burst",
+  "delay_mean": 0.1,
+  "delay_std": 0.0,
+  "burst_period": 20.0,
+  "burst_duration": 5.0,
+  "seed": 1,
+  "drop_prob": 0.0,
+  "fix_rate": 5.0,
+  "fix_sigma": 0.1,
+  "odom_sigma_v": 0.02,
+  "odom_sigma_w": 0.02,
+  "odom_scale_v": 0.03,
+  "odom_scale_w": 0.03,
+  "odom_bias_w": 0.005,
+  "degraded_zone": [
+    6.5,
+    13.0,
+    -24.0,
+    4.0
+  ],
+  "zone_sigma_gain": 4.0,
+  "outlier_prob": 0.0,
+  "outlier_scale": 1.0,
+  "sigma_v": 0.15,
+  "sigma_w": 0.1,
+  "buffer_s": 10.0,
+  "initial_pose": [
+    -1.3271,
+    0.6422,
+    -0.0145
+  ]
+}

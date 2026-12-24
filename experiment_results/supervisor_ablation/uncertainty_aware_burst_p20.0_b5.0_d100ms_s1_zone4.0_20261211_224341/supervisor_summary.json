@@ -1,0 +1,18 @@
+{
+  "policy": "uncertainty_aware",
+  "d_safe": 0.05,
+  "sync_margin": 0.08,
+  "nis_thresh": 7.815,
+  "periodic_sync_s": 2.5,
+  "sod_delta_m": 0.35,
+  "task_completion_time_s": 338.784,
+  "n_samples": 16440,
+  "sync_count": 98,
+  "halt_time_s": 24.42,
+  "sync_req_time_s": 50.66,
+  "true_violation_steps": 0,
+  "unrecognized_violation_steps": 0,
+  "unrecognized_violation_rate": 0.0,
+  "min_true_clearance_m": 0.177,
+  "rmse_ee_m": 0.1144
+}
