@@ -90,7 +90,7 @@ class BaseLogger(Node):
     def __init__(self):
         super().__init__('base_logger')
         self.declare_parameter('out_dir', os.path.expanduser(
-            '~/Projects/huskyUr5_ws/src/experiment_results/base_results'))
+            '~/Projects/huskyUr5_ws/src/experiment_results/base_ur5_results_tuning'))
         self.declare_parameter('run_name', 'run')
         self.declare_parameter('duration_s', 0.0)
         self.declare_parameter('skip_s', 10.0)
@@ -136,6 +136,7 @@ class BaseLogger(Node):
 
         self.truth, self.t0, self.done = None, None, False
         self.uncomp, self.uncomp_prev_t = None, None
+        self.start_err = (float('nan'), float('nan'))
         self.ts_rows, self.nis_rows = [], []      # (t, err_pos, err_yaw), diag rows
         self.comp_rows, self.flat_ts_rows = [], []
         self.create_subscription(PoseStamped, '/base/truth_pose', self.truth_cb, 10)
@@ -153,12 +154,12 @@ class BaseLogger(Node):
         p = m.pose.position
         self.truth = (p.x, p.y, yaw_from_quat(m.pose.orientation))
 
+
     def uncomp_cb(self, m):
+        if self.uncomp is None:
+            return
         t_msg = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
-        if self.uncomp is None or self.uncomp_prev_t is None:
-            self.uncomp = (float(self.init_pose[0]),
-                           float(self.init_pose[1]),
-                           float(self.init_pose[2]))
+        if self.uncomp_prev_t is None:
             self.uncomp_prev_t = t_msg
             return
         dt = t_msg - self.uncomp_prev_t
@@ -168,22 +169,32 @@ class BaseLogger(Node):
         x, y, yaw = self.uncomp
         v = m.twist.twist.linear.x
         w = m.twist.twist.angular.z
-        x += v * math.cos(yaw) * dt
-        y += v * math.sin(yaw) * dt
-        yaw = wrap(yaw + w * dt)
-        self.uncomp = (x, y, yaw)
+        self.uncomp = (
+            x + v * math.cos(yaw) * dt,
+            y + v * math.sin(yaw) * dt,
+            wrap(yaw + w * dt),
+        )
+
 
     def est_cb(self, m):
         if self.truth is None:
             return
         t = self.now()
-        if self.t0 is None:
-            self.t0 = t
-        t -= self.t0
         tx, ty, tyaw = self.truth
         p, c = m.pose.pose.position, m.pose.covariance
         eyaw_est = yaw_from_quat(m.pose.pose.orientation)
+        if self.t0 is None:
+            self.t0 = t
+            self.uncomp, self.uncomp_prev_t = self.truth, None
+            self.start_err = (math.hypot(p.x - tx, p.y - ty), abs(wrap(eyaw_est - tyaw)))
+            if self.start_err[0] > 0.25 or self.start_err[1] > 0.15:
+                self.get_logger().error(
+                    'START MISMATCH: estimate is %.2f m / %.2f rad from truth. '
+                    'Fix initial_pose; this run is invalid.' % self.start_err
+                )
+        t -= self.t0
         ex, ey = p.x - tx, p.y - ty
+
         epos, eyaw = math.hypot(ex, ey), wrap(eyaw_est - tyaw)
         self.w_ts.writerow([t, tx, ty, tyaw, p.x, p.y, eyaw_est,
                             ex, ey, epos, eyaw, c[0], c[7], c[35]])
@@ -230,6 +241,10 @@ class BaseLogger(Node):
             'max_trace_pxy': float(nis[:, 2].max()) if len(nis) else nan,
             'n_fixes': float(nis[-1, 4]) if len(nis) else nan,
             'n_too_old': float(nis[-1, 5]) if len(nis) else nan,
+
+            'start_err_pos': self.start_err[0],
+            'start_err_yaw': self.start_err[1],
+
         })
         path = os.path.join(self.out_dir, 'summary.csv')
         new = not os.path.exists(path)
@@ -239,8 +254,14 @@ class BaseLogger(Node):
                 w.writeheader()
             w.writerow(row)
 
-        delay_ms = round(float(self.meta.get('delay_mean', 0.0)) * 1000)
+
+
         profile = self.meta.get('profile', '')
+        seed = self.meta.get('seed', '')
+        delay_ms = 0 if profile == 'none' else round(float(self.meta.get('delay_mean', 0.0)) * 1000)
+        burst_tag = f'_b{round(float(self.meta.get("burst_duration", 0.0)))}s' if profile == 'burst' else ''
+        scenario = f'{profile}_{delay_ms}ms{burst_tag}'
+
 
         # --- Flat RMSE & Percentage Improvement Summary (EKF vs. Uncompensated) ---
         comp = np.array(self.comp_rows).reshape(-1, 9)
@@ -256,7 +277,8 @@ class BaseLogger(Node):
         with open(pred_path, 'a', newline='') as f:
             w = csv.writer(f)
             if pred_new:
-                w.writerow(['profile', 'Delay_ms', 'Channel', 'EKF_RMSE', 'Uncompensated_RMSE', 'Improvement_%'])
+                w.writerow(['profile', 'Scenario', 'Delay_ms', 'Channel', 'EKF_RMSE', 
+                             'Uncompensated_RMSE', 'Improvement_%', 'Seed', 'Run'])
             for ch_name, est_idx, uncomp_idx in channels:
                 if len(comp):
                     rmse_ekf = float(np.sqrt(np.mean(comp[:, est_idx] ** 2)))
@@ -264,7 +286,8 @@ class BaseLogger(Node):
                     imp = ((rmse_unc - rmse_ekf) / rmse_unc) * 100.0 if rmse_unc > 0 else 0.0
                 else:
                     rmse_ekf, rmse_unc, imp = nan, nan, nan
-                w.writerow([profile, delay_ms, ch_name, f'{rmse_ekf:.6f}', f'{rmse_unc:.6f}', f'{imp:.1f}'])
+                w.writerow([profile, scenario, delay_ms, ch_name, f'{rmse_ekf:.6f}', 
+                             f'{rmse_unc:.6f}', f'{imp:.1f}', seed, self.name])
 
         # --- Flat NIS Summary using scipy.stats.chi2.ppf (2-DOF position fix) ---
         lo2, hi2 = chi2.ppf(0.025, df=2), chi2.ppf(0.975, df=2)
@@ -275,19 +298,24 @@ class BaseLogger(Node):
         with open(nis_path, 'a', newline='') as f:
             w = csv.writer(f)
             if nis_new:
-                w.writerow(['profile', 'Delay_ms', 'Channel', 'Mean_NIS', 'Frac_Within_95CI'])
-            w.writerow([profile, delay_ms, 'POS_2DOF', f'{mean_nis_val:.4f}', f'{frac_95ci:.3f}'])
+                w.writerow(['profile', 'Scenario', 'Delay_ms', 'Channel', 'Mean_NIS', 
+                             'Frac_Within_95CI', 'Seed', 'Run'])
+            w.writerow([profile, scenario, delay_ms, 'POS_2DOF', f'{mean_nis_val:.4f}', 
+                         f'{frac_95ci:.3f}', seed, self.name])
 
-        # --- Flat Time-Series grouped only by <delay_ms>ms.csv ---
+        # --- Flat Time-Series grouped by profile, delay, burst duration (if any), and seed ---
         ts_plot_dir = os.path.join(self.out_dir, 'EKF_timeseries_plot')
         os.makedirs(ts_plot_dir, exist_ok=True)
-        ts_delay_path = os.path.join(ts_plot_dir, f'{profile}_{delay_ms}ms.csv')
+        burst_tag = f'_b{round(float(self.meta.get("burst_duration", 0.0)))}s' if profile == 'burst' else ''
+        ts_delay_path = os.path.join(ts_plot_dir, f'{profile}_{delay_ms}ms{burst_tag}_s{seed}.csv')
         with open(ts_delay_path, 'w', newline='') as f:
             w = csv.writer(f)
             w.writerow(['time_sec', 'truth_x', 'truth_y', 'truth_yaw',
                         'uncomp_x', 'uncomp_y', 'uncomp_yaw',
                         'est_x', 'est_y', 'est_yaw'])
             w.writerows(self.flat_ts_rows)
+
+
 
     def close(self):
         self.f_ts.close()
