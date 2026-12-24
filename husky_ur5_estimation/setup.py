@@ -32,6 +32,10 @@ setup(
             'base_logger = husky_ur5_estimation.base_logger:main',
             'warehouse_driver = husky_ur5_estimation.warehouse_driver:main',
             'pose_recorder = husky_ur5_estimation.pose_recorder:main',
+            'station_arm_executor = husky_ur5_estimation.station_arm_executor:main',
+            'arm_teach = husky_ur5_estimation.arm_teach:main',
+            'arm_station_executor = husky_ur5_estimation.arm_station_executor:main',
+
         ],
     },
 )
