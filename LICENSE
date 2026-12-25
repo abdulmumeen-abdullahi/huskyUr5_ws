@@ -1,0 +1,20 @@
+Copyright (c) 2026 Abdullahi Olalekan Abdulmumeen. All Rights Reserved.
+
+This repository contains original source code, configurations, scripts,
+documentation, and experimental data associated with research currently
+under review for publication.
+
+No licence or permission is granted to copy, reproduce, modify, merge,
+publish, distribute, sublicense, or sell copies of this repository or
+any substantial portion of it, in whole or in part, for academic,
+commercial, or non-commercial purposes, without the prior written
+permission of the copyright holder.
+
+Viewing this repository for personal inspection, internship evaluation,
+or peer review is permitted. If you wish to reuse or build upon any part
+of this work, please contact the author directly for written permission.
+
+Third-Party Materials:
+External repositories fetched via `deps.repos` (such as `ukf_dt_sync`)
+and upstream robot descriptions, meshes, or warehouse assets remain
+subject to their respective upstream licences and terms.
