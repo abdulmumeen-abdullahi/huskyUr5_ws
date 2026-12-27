@@ -2,45 +2,26 @@
 
 Fetches the active URDF from a running simulation via `_fetch_urdf()`, spawns
 dual `robot_state_publisher` instances prefixed `gt/` and `dt/`, launches the
-companion `dt_ghost_bridge.py` script in `SCRIPT_DIR`, and opens RViz with the
-ghost display configuration.
+`dt_ghost_bridge` node from `husky_ur5_uncertainty`, and opens RViz with
+`rviz/dt_ghost.rviz` from the package share directory.
 
-Behavior:
-    - `_fetch_urdf()`: Temporarily initializes `rclpy` (`urdf_fetcher_tmp`),
-      subscribes to `/robot_description` (`std_msgs/msg/String`) with
-      `KEEP_LAST` (depth 1), `RELIABLE`, and `TRANSIENT_LOCAL` QoS, and spins
-      in 0.1 s intervals for up to 5.0 s before destroying the node and shutting
-      down `rclpy`. Raises `RuntimeError` on timeout.
-    - `generate_launch_description()` starts (all with `output='screen'`):
-        - `gt_robot_state_publisher` (`robot_state_publisher`): uses fetched
-          `robot_description` with `frame_prefix='gt/'`, remapping
-          `joint_states` to `/gt/joint_states`.
-        - `dt_ghost_state_publisher` (`robot_state_publisher`): uses fetched
-          `robot_description` with `frame_prefix='dt/'`, remapping
-          `joint_states` to `/dt/joint_states`.
-        - `dt_ghost_bridge.py` (`ExecuteProcess`): runs
-          `python3 <SCRIPT_DIR>/dt_ghost_bridge.py`.
-        - `dt_ghost_rviz` (`rviz2`): launched with `-d <rviz_cfg>` (bug: local
-          `rviz_cfg` shadows module-level `<SCRIPT_DIR>/dt_ghost.rviz` with the
-          script directory path itself).
-
-Launch Arguments:
-    use_sim_time (str, default 'true'): Passed to both `robot_state_publisher`
-        nodes and `rviz2`.
+Requires an active simulation publishing `/robot_description` (TRANSIENT_LOCAL)
+before launching.
 """
 
 import os
 import time
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 import rclpy
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
-from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess
-from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-rviz_cfg = os.path.join(SCRIPT_DIR, 'dt_ghost.rviz')
 
 def _fetch_urdf() -> str:
     rclpy.init()
@@ -65,8 +46,13 @@ def _fetch_urdf() -> str:
 
 def generate_launch_description():
     use_sim_time = LaunchConfiguration('use_sim_time', default='true')
-    rviz_cfg = os.path.expanduser(os.path.dirname(os.path.abspath(__file__)))
+    rviz_cfg = os.path.join(
+        get_package_share_directory('husky_ur5_uncertainty'),
+        'rviz',
+        'dt_ghost.rviz',
+    )
     urdf_xml = _fetch_urdf()
+    robot_desc = ParameterValue(urdf_xml, value_type=str)
 
     return LaunchDescription([
         DeclareLaunchArgument('use_sim_time', default_value='true'),
@@ -75,7 +61,7 @@ def generate_launch_description():
             executable='robot_state_publisher',
             name='gt_robot_state_publisher',
             parameters=[{
-                'robot_description': urdf_xml,
+                'robot_description': robot_desc,
                 'frame_prefix': 'gt/',
                 'use_sim_time': use_sim_time,
             }],
@@ -87,15 +73,17 @@ def generate_launch_description():
             executable='robot_state_publisher',
             name='dt_ghost_state_publisher',
             parameters=[{
-                'robot_description': urdf_xml,
+                'robot_description': robot_desc,
                 'frame_prefix': 'dt/',
                 'use_sim_time': use_sim_time,
             }],
             remappings=[('joint_states', '/dt/joint_states')],
             output='screen',
         ),
-        ExecuteProcess(
-            cmd=['python3', os.path.join(SCRIPT_DIR, 'dt_ghost_bridge.py')],
+        Node(
+            package='husky_ur5_uncertainty',
+            executable='dt_ghost_bridge',
+            name='dt_ghost_bridge',
             output='screen',
         ),
         Node(

@@ -12,6 +12,9 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        (os.path.join('share', package_name, 'launch'), glob('launch/*.launch.py')),
+        (os.path.join('share', package_name, 'rviz'), glob('rviz/*.rviz')),
+
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -29,6 +32,7 @@ setup(
             'supervisor_node = husky_ur5_uncertainty.supervisor_node:main',
             'sync_gate_node = husky_ur5_uncertainty.sync_gate_node:main',
             'ee_uncertainty_node = husky_ur5_uncertainty.ee_uncertainty_node:main',
+            'dt_ghost_bridge = husky_ur5_uncertainty.dt_ghost_bridge:main',
         ],
     },
 )
