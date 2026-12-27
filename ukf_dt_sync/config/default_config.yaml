@@ -1,0 +1,29 @@
+/**:
+  ros__parameters:
+    use_sim_time: true
+    duration_s: 140.0
+    dof: 6
+    joint_names: [
+      'shoulder_pan_joint',
+      'shoulder_lift_joint',
+      'elbow_joint',
+      'wrist_1_joint',
+      'wrist_2_joint',
+      'wrist_3_joint',
+    ]
+    
+    # Controller and simualtion result specifications
+    controller_action_topic: '/ur_arm_controller/follow_joint_trajectory'
+    controller_state_topic: '/ur_arm_controller/controller_state'
+    results_output_dir: "~/Projects/huskyUr5_ws/src/experiment_results/mm_results"
+
+    # UKF specific tuning
+    ukf:
+      alpha: 0.001
+      beta: 2.0
+      kappa: 1.0
+      process_noise_std: 2.0
+      measurement_noise_std: 0.0316
+      v_scale: 0.5
+      velocity_time_constant: 0.6
+
