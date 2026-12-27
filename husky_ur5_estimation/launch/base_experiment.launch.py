@@ -1,4 +1,31 @@
-"""End-to-end launch file for automated Husky base EKF simulation experiments."""
+"""End-to-end launch file for automated Husky base EKF simulation experiments.
+
+Launches Gazebo, spawns the Husky A200 + UR5, runs the EKF/UKF estimation,
+uncertainty, sync-gate, supervisor, and logging pipeline, and starts the
+dual GT/DT ghost RViz visualization by default.
+
+Launch Arguments:
+    rviz (str, default 'true'): Launches `gt_robot_state_publisher`,
+        `dt_ghost_state_publisher`, `dt_ghost_bridge`, and `rviz2`
+        (loaded with `husky_ur5_uncertainty/rviz/dt_ghost.rviz`). Pass
+        `rviz:=false` to disable RViz (recommended for headless, batch,
+        or ablation runs). Nodes are launched directly using the in-memory
+        URDF rather than including `dt_ghost_viz.launch.py`, avoiding
+        `_fetch_urdf()` startup timeouts before `/robot_description` is up.
+    config (str, default ''): Path to experiment YAML (falls back to
+        `husky_ur5_estimation/config/base_estimation.yaml`).
+    teach (str, default 'false'): Starts only `pose_bridge` after arm spawn.
+    policy (str, default 'uncertainty_aware'): Supervisor policy name.
+    periodic_sync_s (str, default '2.5'): Periodic sync interval (s).
+    sod_delta_m (str, default '0.35'): Send-on-delta threshold (m).
+    d_safe (str, default '0.05'): Safety clearance threshold (m).
+    sync_margin (str, default '0.08'): Extra clearance margin for sync (m).
+    nis_thresh (str, default '7.815'): 3-DOF NIS threshold for sync.
+    halt_hysteresis (str, default '0.02'): Halt release hysteresis (m).
+    enable_halt (str, default 'true'): Enables `MODE_HALT` in supervisor.
+    run_tag (str, default ''): Optional tag inserted into auto `run_id`.
+"""
+
 from datetime import datetime
 import json
 import os
@@ -113,6 +140,15 @@ def setup(ctx):
     policy = LaunchConfiguration('policy').perform(ctx)
     periodic_sync_s = float(LaunchConfiguration('periodic_sync_s').perform(ctx))
     sod_delta_m = float(LaunchConfiguration('sod_delta_m').perform(ctx))
+    d_safe = float(LaunchConfiguration('d_safe').perform(ctx))
+    sync_margin = float(LaunchConfiguration('sync_margin').perform(ctx))
+    nis_thresh = float(LaunchConfiguration('nis_thresh').perform(ctx))
+    halt_hysteresis = float(LaunchConfiguration('halt_hysteresis').perform(ctx))
+    enable_halt = LaunchConfiguration('enable_halt').perform(ctx).lower() == 'true'
+    run_tag = LaunchConfiguration('run_tag').perform(ctx).strip()
+    rviz = LaunchConfiguration('rviz').perform(ctx).lower() == 'true'
+    if run_tag:
+        tags.insert(0, run_tag)
     auto = f"{policy}_{auto}_{'_'.join(tags)}"
 
     run_id = log.get('run_name') or auto
@@ -131,6 +167,11 @@ def setup(ctx):
         'burst_duration': sim.get('burst_duration', 3.0),
         'seed': seed,
         'drop_prob': drop,
+        'd_safe': d_safe,
+        'sync_margin': sync_margin,
+        'nis_thresh': nis_thresh,
+        'halt_hysteresis': halt_hysteresis,
+        'enable_halt': enable_halt,
         'fix_rate': sim.get('fix_rate', 5.0),
         'fix_sigma': sim.get('fix_sigma', 0.1),
         'odom_sigma_v': sim.get('odom_sigma_v', 0.02),
@@ -356,6 +397,7 @@ def setup(ctx):
         output='screen',
     )
 
+
     supervisor_node = Node(
         package='husky_ur5_uncertainty',
         executable='supervisor_node',
@@ -365,10 +407,16 @@ def setup(ctx):
             'policy': policy,
             'periodic_sync_s': periodic_sync_s,
             'sod_delta_m': sod_delta_m,
+            'd_safe': d_safe,
+            'sync_margin': sync_margin,
+            'nis_thresh': nis_thresh,
+            'halt_hysteresis': halt_hysteresis,
+            'enable_halt': enable_halt,
             'out_dir': os.path.join(out_dir, run_id),
         }],
         output='screen',
     )
+
 
     teach = LaunchConfiguration('teach').perform(ctx) == 'true'
     after_arm = [pose_bridge] if teach else [
@@ -399,6 +447,53 @@ def setup(ctx):
         )
         )
 
+    rviz_nodes = []
+    if rviz:
+        unc_pkg = get_package_share_directory('husky_ur5_uncertainty')
+        rviz_cfg = os.path.join(unc_pkg, 'rviz', 'dt_ghost.rviz')
+        ghost_desc = ParameterValue(description, value_type=str)
+        rviz_nodes = [
+            Node(
+                package='robot_state_publisher',
+                executable='robot_state_publisher',
+                name='gt_robot_state_publisher',
+                parameters=[{
+                    'robot_description': ghost_desc,
+                    'frame_prefix': 'gt/',
+                    'use_sim_time': True,
+                }],
+                remappings=[('joint_states', '/gt/joint_states')],
+                output='screen',
+            ),
+            Node(
+                package='robot_state_publisher',
+                executable='robot_state_publisher',
+                name='dt_ghost_state_publisher',
+                parameters=[{
+                    'robot_description': ghost_desc,
+                    'frame_prefix': 'dt/',
+                    'use_sim_time': True,
+                }],
+                remappings=[('joint_states', '/dt/joint_states')],
+                output='screen',
+            ),
+            Node(
+                package='husky_ur5_uncertainty',
+                executable='dt_ghost_bridge',
+                name='dt_ghost_bridge',
+                output='screen',
+            ),
+            Node(
+                package='rviz2',
+                executable='rviz2',
+                name='dt_ghost_rviz',
+                arguments=['-d', rviz_cfg],
+                parameters=[{'use_sim_time': True}],
+                output='screen',
+            ),
+        ]
+
+
 
     return [
         set_env_var,
@@ -410,6 +505,7 @@ def setup(ctx):
         platform_velocity_controller,
         start_arm_after_platform,
         start_rest_after_arm,
+        *rviz_nodes,
         cleanup_gazebo,
     ]
 
@@ -417,11 +513,18 @@ def setup(ctx):
 
 def generate_launch_description():
     return LaunchDescription([
+        DeclareLaunchArgument('d_safe', default_value='0.05'),
+        DeclareLaunchArgument('sync_margin', default_value='0.08'),
+        DeclareLaunchArgument('nis_thresh', default_value='7.815'),
+        DeclareLaunchArgument('halt_hysteresis', default_value='0.02'),
+        DeclareLaunchArgument('enable_halt', default_value='true'),
+        DeclareLaunchArgument('run_tag', default_value=''),
         DeclareLaunchArgument('config', default_value=''),
         DeclareLaunchArgument('teach', default_value='false'),
         DeclareLaunchArgument('policy', default_value='uncertainty_aware'),
         DeclareLaunchArgument('periodic_sync_s', default_value='2.5'),
         DeclareLaunchArgument('sod_delta_m', default_value='0.35'),
+        DeclareLaunchArgument('rviz', default_value='true'),
         OpaqueFunction(function=setup),
     ])
 
