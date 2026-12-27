@@ -20,6 +20,7 @@ class SupervisorNode(Node):
         self.declare_parameter('sync_margin', 0.08)
         self.declare_parameter('nis_thresh', 7.815)
         self.declare_parameter('halt_hysteresis', 0.02)
+        self.declare_parameter('enable_halt', True)
         self.declare_parameter('periodic_sync_s', 2.5)
         self.declare_parameter('sod_delta_m', 0.35)
         self.declare_parameter('rate_hz', 50.0)
@@ -30,6 +31,7 @@ class SupervisorNode(Node):
         self.sync_margin = float(self.get_parameter('sync_margin').value)
         self.nis_thresh = float(self.get_parameter('nis_thresh').value)
         self.halt_hysteresis = float(self.get_parameter('halt_hysteresis').value)
+        self.enable_halt = bool(self.get_parameter('enable_halt').value)
         self.periodic_sync_s = float(self.get_parameter('periodic_sync_s').value)
         self.sod_delta_m = float(self.get_parameter('sod_delta_m').value)
         self.rate_hz = float(self.get_parameter('rate_hz').value)
@@ -110,6 +112,8 @@ class SupervisorNode(Node):
             'd_safe': self.d_safe,
             'sync_margin': self.sync_margin,
             'nis_thresh': self.nis_thresh,
+            'halt_hysteresis': self.halt_hysteresis,
+            'enable_halt': self.enable_halt,
             'periodic_sync_s': self.periodic_sync_s,
             'sod_delta_m': self.sod_delta_m,
             'task_completion_time_s': round(float(elapsed), 3),
@@ -165,7 +169,9 @@ class SupervisorNode(Node):
                 self.mode = MODE_CONTINUE
 
         else:  # uncertainty_aware
-            if self.halted:
+            if not self.enable_halt:
+                self.halted = False
+            elif self.halted:
                 if est_margin >= (self.d_safe + self.halt_hysteresis):
                     self.halted = False
             else:
