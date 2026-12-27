@@ -75,7 +75,7 @@ PROFILES = [
 ]
 # Run uncertainty_aware first so periodic_sync and send_on_delta match its exact bandwidth per (profile, seed)
 POLICIES = ['uncertainty_aware', 'periodic_sync', 'send_on_delta', 'no_sync']
-SEEDS = [1, 2, 3]  # Extend to [1, 2, 3, 4, 5] later if desired; completed runs are automatically skipped
+SEEDS = [1, 2, 3]  # Extend to [1, 2, 3, 4, 5] later if required; completed runs are automatically skipped
 
 def trim_ukf_baselines():
     for uf in UKF_CSVS:
@@ -132,6 +132,7 @@ for prof_name, prof_params in PROFILES:
             print(f'[RUN ] {pol} | {prof_name} | seed={seed} (periodic_s={periodic_s}s, sod_delta={sod_delta}m)')
             subprocess.run([
                 'ros2', 'launch', 'husky_ur5_estimation', 'base_experiment.launch.py',
+                'rviz:=false',
                 f'config:={cfg_p}',
                 f'policy:={pol}',
                 f'periodic_sync_s:={periodic_s}',
